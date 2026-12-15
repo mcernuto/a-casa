@@ -88,6 +88,8 @@ h1 { font-size: clamp(29px, 8.9vw, 52px); line-height: 1.15; letter-spacing: -.9
 .welcome p { margin: 14px 0 22px; }
 .welcome .text-button { display: block; margin: 10px auto; }
 .welcome form { margin-top: 24px; }
+.recovery-options { margin: 20px 0; }
+.recovery-options summary { font-size: 15px; color: var(--muted); font-weight: 400; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 600; margin-bottom: 15px; }
 input, textarea, select { background: #fff; color: #141615; border: 1px solid #aeb6af; border-radius: 8px; padding: 10px 12px; width: 100%; min-height: 46px; font-size: 16px; font-weight: 400; }
 textarea { min-height: 95px; resize: vertical; }

@@ -7,17 +7,23 @@ import { Icon } from './components/Icons.jsx';
 import { Welcome } from './components/Welcome.jsx';
 import { FamilyDialog } from './components/FamilyDialog.jsx';
 import { Modal } from './components/Modal.jsx';
+import { loadDefaultConfig } from './config.js';
 
 export default function App({ invitation }) {
   const [store, setStore] = useState(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [defaultConfig, setDefaultConfig] = useState(null);
   useEffect(() => {
-    openStore(new URLSearchParams(location.search).get('demo') === '1').then(setStore).catch(e => setError(e.message)).finally(() => setReady(true));
+    Promise.all([openStore(new URLSearchParams(location.search).get('demo') === '1'), loadDefaultConfig()]).then(async ([saved, config]) => {
+      setDefaultConfig(config);
+      if (saved && !saved.demo && !saved.meta.config && config) await saved.configure(config);
+      setStore(saved);
+    }).catch(e => setError(e.message)).finally(() => setReady(true));
   }, []);
   if (!ready) return <p className="loading" role="status">Apro la bacheca…</p>;
   if (error && !store) return <main className="welcome"><h1>Il salvataggio non si apre.</h1><p className="error" role="alert">{error}</p><p>I dati esistenti non sono stati cancellati. Non eliminare i dati del browser.</p><button className="primary" onClick={() => location.reload()}>Riprova</button></main>;
-  if (!store) return <>{error && <p className="error page-error" role="alert">{error} Il salvataggio esistente non è stato cancellato.</p>}<Welcome invitation={invitation} onStore={setStore} onDemo={async () => { history.replaceState(null, '', '?demo=1'); setStore(await openStore(true)); }}/></>;
+  if (!store) return <>{error && <p className="error page-error" role="alert">{error} Il salvataggio esistente non è stato cancellato.</p>}<Welcome invitation={invitation} defaultConfig={defaultConfig} onStore={setStore} onDemo={async () => { history.replaceState(null, '', '?demo=1'); setStore(await openStore(true)); }}/></>;
   return <FamilyApp store={store} onExitDemo={async () => { history.replaceState(null, '', location.pathname); try { setStore(await openStore()); } catch(e) { setError(e.message); setStore(null); } }}/>
 }
 

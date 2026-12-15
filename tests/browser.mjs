@@ -106,11 +106,14 @@ try {
   const b = await phone2.newPage();
   await b.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
   b.on('pageerror', e => errors.push(e.message));
-  const invitation = encode(new TextEncoder().encode(JSON.stringify({code:recovery,config:{url:'https://test.supabase.co',publicKey:'sb_publishable_test1234567890'}})));
+  await phone2.route('**/config.json', route => route.fulfill({json:{url:'https://test.supabase.co',publicKey:'sb_publishable_test1234567890'}}));
+  // The invitation only carries the recovery code; the site supplies its public backend settings.
+  const invitation = encode(new TextEncoder().encode(JSON.stringify({code:recovery})));
   await b.goto(`${base}#invito=${invitation}`);
   await expect(b.getByRole('textbox', {name:'Codice di recupero',exact:true})).toHaveValue(recovery);
   assert.equal(new URL(b.url()).hash,'');
-  await expect(b.getByLabel('Indirizzo del progetto Supabase')).toHaveValue('https://test.supabase.co');
+  await expect(b.getByLabel('Indirizzo del progetto Supabase')).not.toBeVisible();
+  await expect(b.getByLabel('Chiave pubblica publishable / anon')).not.toBeVisible();
   await b.getByRole('button', { name: 'Apri la bacheca', exact: true }).click();
   await b.getByRole('heading', {name:'Chi sei?',exact:true}).waitFor();
   assert.equal(await b.getByRole('button', {pressed:true}).count(),0);
@@ -122,6 +125,21 @@ try {
   await b.getByRole('button', {name:'La mia settimana',exact:true}).click();
   await b.getByRole('button', {name:'Stefano',exact:true}).waitFor();
   await b.getByRole('button', {name:'Bacheca',exact:true}).click();
+
+  const phone3 = await browser.newContext({viewport:{width:390,height:844}});
+  await phone3.route('https://test.supabase.co/rest/v1/rpc/**',routeApi);
+  await phone3.route('**/config.json',route=>route.fulfill({json:{url:'https://test.supabase.co',publicKey:'sb_publishable_test1234567890'}}));
+  const c = await phone3.newPage();
+  await c.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
+  await c.goto(base);
+  await c.getByRole('button',{name:'Ho un codice di recupero',exact:true}).click();
+  await c.screenshot({path:'docs/accesso.png'});
+  await c.getByRole('textbox',{name:'Codice di recupero',exact:true}).fill(recovery);
+  await c.getByRole('button',{name:'Apri la bacheca',exact:true}).click();
+  await c.getByRole('heading',{name:'Chi sei?',exact:true}).waitFor();
+  await c.getByRole('button',{name:'Papà',exact:true}).click();
+  await c.getByRole('heading',{name:'Chi c’è a tavola?',exact:true}).waitFor();
+  await phone3.close();
 
   // A confirmed change survives a reload while offline. The other phone keeps the old confirmed version.
   await phone1.setOffline(true);
@@ -177,7 +195,7 @@ try {
   await b.getByRole('button',{name:'Bacheca',exact:true}).click();
   await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveText('Da confermare');
   assert.deepEqual(errors,[]);
-  console.log('Browser QA passed: design screenshots, 320/390/430/584/1440 layouts, drafts, confirmation, encrypted PostgreSQL sync, second-phone recovery, reload, offline app and queued edits, encrypted backup, conflicting offline edits and explicit resolution.');
+  console.log('Browser QA passed: design screenshots, 320/390/430/584/1440 layouts, drafts, confirmation, encrypted PostgreSQL sync, recovery by code alone, profile selection, reload, offline app and queued edits, encrypted backup, conflicting offline edits and explicit resolution.');
 } finally {
   await browser.close(); await db.close();
 }

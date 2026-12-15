@@ -40,7 +40,8 @@ async function files(dir, root = dir) {
   }
   return output;
 }
-const assets=(await files('dist')).filter(file => file !== 'sw.js');
+// Runtime connection settings are public but must be refreshed, never frozen in the offline cache.
+const assets=(await files('dist')).filter(file => !['sw.js','config.json'].includes(file));
 const hash=createHash('sha256'); for(const file of assets) hash.update(await readFile(`dist/${file}`));
 await writeFile('dist/sw.js', `const PREFIX='a-casa-'+self.registration.scope;
 const CACHE=PREFIX+'${hash.digest('hex').slice(0,16)}';
