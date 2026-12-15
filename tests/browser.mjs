@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { identityFromRecovery, unseal } from '../src/crypto.js';
+import { identityFromRecovery, unseal, encode } from '../src/crypto.js';
 
 const base = process.env.A_CASA_TEST_URL || 'http://127.0.0.1:5175/';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -106,11 +106,11 @@ try {
   const b = await phone2.newPage();
   await b.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
   b.on('pageerror', e => errors.push(e.message));
-  await b.goto(base);
-  await b.getByRole('button', { name: 'Ho un codice di recupero' }).click();
-  await b.getByLabel('Codice di recupero', { exact: true }).fill(recovery);
-  await b.getByLabel('Indirizzo del progetto Supabase').fill('https://test.supabase.co');
-  await b.getByLabel('Chiave pubblica publishable / anon').fill('sb_publishable_test1234567890');
+  const invitation = encode(new TextEncoder().encode(JSON.stringify({code:recovery,config:{url:'https://test.supabase.co',publicKey:'sb_publishable_test1234567890'}})));
+  await b.goto(`${base}#invito=${invitation}`);
+  await expect(b.getByRole('textbox', {name:'Codice di recupero',exact:true})).toHaveValue(recovery);
+  assert.equal(new URL(b.url()).hash,'');
+  await expect(b.getByLabel('Indirizzo del progetto Supabase')).toHaveValue('https://test.supabase.co');
   await b.getByRole('button', { name: 'Apri la bacheca', exact: true }).click();
   await b.getByRole('heading', {name:'Chi sei?',exact:true}).waitFor();
   assert.equal(await b.getByRole('button', {pressed:true}).count(),0);

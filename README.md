@@ -45,7 +45,9 @@ Una possibilità è GitHub Pages da repository pubblico: pubblica **solo il codi
 5. Dopo aver collegato il database, da **Famiglia → Mostra codice e invito** mostra il QR agli altri telefoni. Il QR dà accesso alla bacheca: trattalo come una password. Il contenuto sensibile è nel frammento URL, eliminato subito dalla cronologia dell’app, e non nei parametri inviati al server; il browser/scanner può comunque conservare il link.
 6. Al primo accesso (anche tramite codice/QR), ogni telefono mostra **Chi sei?** senza preselezionare nessuno. La scelta resta sul dispositivo e può essere cambiata da **Famiglia → Questo telefono**. I nomi iniziali sono Mamma, Papà, Matteo e Stefano.
 
-Il workflow è preparato ma nessun repository o sito è stato pubblicato automaticamente.
+Sito della famiglia: https://mcernuto.github.io/a-casa/ — codice: https://github.com/mcernuto/a-casa.
+
+Per passare dalla versione sul PC al sito, dal browser dove il database è già collegato apri **Famiglia → Apri la bacheca sul sito**. L’invito trasferisce codice e configurazione nel frammento dell’indirizzo, senza pubblicarli nel repository o inviarli al server web. Sul sito premi **Apri la bacheca**, scegli il tuo profilo e usa il QR per aggiungere i telefoni. Il pulsante compare nella versione locale dopo aver configurato il collegamento online.
 
 ## Installazione
 

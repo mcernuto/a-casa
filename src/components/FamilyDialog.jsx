@@ -12,6 +12,7 @@ export function FamilyDialog({ store, onClose, perform, installPrompt }) {
   const [qr, setQr] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const inviteUrl = (base) => `${base}#invito=${encode(new TextEncoder().encode(JSON.stringify({ code: store.identity.recovery, config: store.meta.config })))}`;
   async function saveNames(event) {
     event.preventDefault();
     await perform(store.rename(store.state.records.profiles.map((p, i) => ({ ...p, name: names[i].trim() }))), 'Nomi aggiornati.');
@@ -25,8 +26,7 @@ export function FamilyDialog({ store, onClose, perform, installPrompt }) {
   async function invite() {
     setShowRecovery(true);
     if (store.meta.config && location.protocol === 'https:') {
-      const payload = encode(new TextEncoder().encode(JSON.stringify({ code: store.identity.recovery, config: store.meta.config })));
-      try { setQr(await QRCode.toDataURL(`${location.origin}${location.pathname}#invito=${payload}`, { width: 280, margin: 2, errorCorrectionLevel: 'M' })); }
+      try { setQr(await QRCode.toDataURL(inviteUrl(`${location.origin}${location.pathname}`), { width: 280, margin: 2, errorCorrectionLevel: 'M' })); }
       catch { setMessage('Non è stato possibile creare il QR. Puoi usare il codice di recupero.'); }
     }
   }
@@ -51,6 +51,7 @@ export function FamilyDialog({ store, onClose, perform, installPrompt }) {
     <section className="settings-section"><h3>Questo telefono</h3><label>Chi compila da qui?<select value={store.meta.member} onChange={e => perform(store.select(e.target.value))}>{store.state.records.profiles.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label><p className="muted">I telefoni autorizzati condividono l’accesso alla bacheca. Il nome selezionato serve a compilare più velocemente.</p></section>
     {!store.demo && <>
       <section className="settings-section"><h3>Telefoni e recupero</h3><button className="secondary" onClick={invite}>Mostra codice e invito</button>
+        {['localhost','127.0.0.1'].includes(location.hostname) && store.meta.config && <><a className="secondary" href={inviteUrl('https://mcernuto.github.io/a-casa/')} target="_blank" rel="noopener noreferrer">Apri la bacheca sul sito</a><p className="muted">Apre la stessa famiglia sul sito pubblico, mantenendo il codice nel tuo browser. Poi scegli il tuo profilo.</p></>}
         {showRecovery && <><p>Condividilo solo con la famiglia: dà accesso alla lettura e alla modifica.</p><code className="recovery">{store.identity.recovery}</code>{qr ? <img className="invite-qr" src={qr} alt="Invito alla bacheca: da scansionare solo con il telefono di un familiare"/> : <p className="muted">Il QR sarà disponibile dopo il collegamento online e la pubblicazione dell’app in HTTPS.</p>}<button className="text-button" onClick={() => { setShowRecovery(false); setQr(''); }}>Nascondi codice</button></>}
         <button className="secondary" onClick={backup}>Scarica backup cifrato</button><p className="muted">Il codice recupera l’accesso. Il backup conserva anche le scelte: custodisci entrambi.</p>
       </section>
