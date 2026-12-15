@@ -48,16 +48,18 @@ export function dayLabel(date) {
 }
 export const submissionKey = (member, week) => `week:${dateKey(week)}:${member}`;
 export const emptyDays = () => Array.from({ length: 7 }, () => ['home', 'home', 'home']);
+export const emptyGuestDays = () => Array.from({ length: 7 }, () => ['away', 'away', 'away']);
 export function summary(records, profiles, week, day) {
-  const rows = profiles.map((profile) => ({ ...profile, states: records[submissionKey(profile.id, week)]?.days[day] ?? ['home', 'home', 'home'] }));
-  return { rows, counts: [0, 1].map((slot) => rows.filter((row) => row.states[slot] === 'home').length) };
+  const rows = profiles.map((profile) => ({ ...profile, states: records[submissionKey(profile.id, week)]?.days[day] ?? ['home', 'home', 'home'], guests: profile.id === 'p2' ? records[submissionKey(profile.id, week)]?.martina?.[day] : undefined }));
+  return { rows, counts: [0, 1].map((slot) => rows.filter((row) => row.states[slot] === 'home').length + (rows.some(row => row.guests?.[slot] === 'home') ? 1 : 0)) };
 }
 export function validateRecord(key, value) {
   if (key === 'profiles') {
     if (!Array.isArray(value) || value.length !== 4 || value.some((p) => !p || !/^p[0-3]$/.test(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 32) || new Set(value.map(p => p.id)).size !== 4) throw new Error('Nomi della famiglia non validi.');
   } else {
     if (!/^week:\d{4}-\d{2}-\d{2}:p[0-3]$/.test(key) || !value || !Array.isArray(value.days) || value.days.length !== 7 || value.days.some((day) => !Array.isArray(day) || day.length !== 3 || day.some((state) => !STATES.includes(state))) || typeof value.confirmedAt !== 'string' || !Number.isFinite(Date.parse(value.confirmedAt))) throw new Error('Scelte settimanali non valide.');
-    if (value.changes !== undefined && (!Array.isArray(value.changes) || value.changes.length > 20 || value.changes.some(change => !change || typeof change.id !== 'string' || change.id.length > 64 || typeof change.device !== 'string' || change.device.length > 64 || !/^p[0-3]$/.test(change.by) || typeof change.order !== 'string' || !Number.isFinite(Date.parse(change.order)) || !Array.isArray(change.items) || !change.items.length || change.items.length > 21 || change.items.some(item => !item || !Number.isInteger(item.day) || item.day < 0 || item.day > 6 || !Number.isInteger(item.slot) || item.slot < 0 || item.slot > 2 || !STATES.includes(item.from) || !STATES.includes(item.to))))) throw new Error('Cronologia delle modifiche non valida.');
+    if (value.martina !== undefined && (!key.endsWith(':p2') || !Array.isArray(value.martina) || value.martina.length !== 7 || value.martina.some(day => !Array.isArray(day) || day.length !== 3 || day.some(state => !['home', 'away'].includes(state))))) throw new Error('Presenze di Martina non valide.');
+    if (value.changes !== undefined && (!Array.isArray(value.changes) || value.changes.length > 20 || value.changes.some(change => !change || typeof change.id !== 'string' || change.id.length > 64 || typeof change.device !== 'string' || change.device.length > 64 || !/^p[0-3]$/.test(change.by) || typeof change.order !== 'string' || !Number.isFinite(Date.parse(change.order)) || !Array.isArray(change.items) || !change.items.length || change.items.length > 21 || change.items.some(item => !item || !Number.isInteger(item.day) || item.day < 0 || item.day > 6 || !Number.isInteger(item.slot) || item.slot < 0 || item.slot > 2 || !STATES.includes(item.from) || !STATES.includes(item.to) || item.guest !== undefined && (item.guest !== 'martina' || !key.endsWith(':p2')))))) throw new Error('Cronologia delle modifiche non valida.');
   }
   return value;
 }

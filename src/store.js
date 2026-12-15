@@ -1,6 +1,6 @@
 import { identityFromRecovery, newRecovery, seal, unseal } from './crypto.js';
 import { getSaved, saveVault } from './storage.js';
-import { DEFAULT_NAMES, exampleRecords, monday, validateRecord, validateRecords, migrateNames, choiceChanges, activity } from './calendar.js';
+import { DEFAULT_NAMES, exampleRecords, monday, validateRecord, validateRecords, migrateNames, choiceChanges, activity, emptyGuestDays } from './calendar.js';
 import { synchronize, validateConfig } from './sync.js';
 
 export class BoardStore {
@@ -59,9 +59,12 @@ export class BoardStore {
       const items = choiceChanges(state.records[key]?.days, days);
       const device = this.meta.device ?? crypto.randomUUID();
       const changes = [...(state.records[key]?.changes ?? [])];
-      if (items.length) changes.push({ id: crypto.randomUUID(), device, by: this.meta.member, order: confirmedAt, items });
-      this.record(key, { days, confirmedAt, changes: changes.slice(-20) }, state);
+      const martina = key.endsWith(':p2') ? state.guestDrafts?.[key] ?? state.records[key]?.martina : undefined;
+      const guestItems = martina ? choiceChanges(state.records[key]?.martina ?? emptyGuestDays(), martina).map(item => ({ ...item, guest: 'martina' })) : [];
+      for (const batch of [items, guestItems]) if (batch.length) changes.push({ id: crypto.randomUUID(), device, by: this.meta.member, order: confirmedAt, items: batch });
+      this.record(key, { days, ...(martina ? { martina } : {}), confirmedAt, changes: changes.slice(-20) }, state);
       delete state.drafts[key];
+      if (state.guestDrafts) delete state.guestDrafts[key];
       this.error = ''; await this.persist(state, { ...this.meta, device });
     });
   }
@@ -155,7 +158,7 @@ export async function joinStore(code, config, backup) {
     if (data.format !== 'a-casa-backup-v1' || data.room !== identity.room) throw new Error('Questo backup appartiene a un’altra famiglia.');
     const restored = await unseal(identity, data.envelope);
     validateRecords(restored.records);
-    state = { ...empty(), records: restored.records, drafts: restored.drafts ?? {} };
+    state = { ...empty(), records: restored.records, drafts: restored.drafts ?? {}, guestDrafts: restored.guestDrafts ?? {} };
     // A restore is a new local proposal; online edits must be reviewed before replacing them.
     for (const [key, value] of Object.entries(state.records)) state.pending[key] = { value };
   }

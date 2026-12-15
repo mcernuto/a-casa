@@ -43,6 +43,26 @@ try {
   await page.getByRole('button', { name: 'Conferma settimana', exact: true }).click();
   await page.getByRole('button', { name: 'Bacheca', exact: true }).click();
   assert.match(await page.locator('.meal-summary').innerText(), /4 persone/);
+  await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Martedì 15, pranzo: anche Martina',exact:true}).check();
+  await page.getByRole('checkbox',{name:'Martedì 15, notte: anche Martina',exact:true}).check();
+  await page.getByRole('button',{name:'Bacheca',exact:true}).click();
+  await expect(page.getByRole('table')).not.toContainText('Martina c’è');
+  await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Martedì 15, pranzo: anche Martina',exact:true})).toBeChecked();
+  await page.screenshot({path:'docs/martina-settimana.png'});
+  await page.getByRole('button',{name:'Conferma settimana',exact:true}).click();
+  await page.getByRole('button',{name:'Bacheca',exact:true}).click();
+  await expect(page.locator('.meal-summary').getByText('5 persone',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table').getByText('Martina c’è')).toHaveCount(2);
+  await page.screenshot({path:'docs/martina-bacheca.png'});
+  await page.getByRole('button',{name:'Profilo attivo: Matteo. Cambia profilo',exact:true}).click();
+  await page.getByRole('dialog',{name:'Chi compila?'}).getByRole('button',{name:'Barbara',exact:true}).click();
+  await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:/anche Martina/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Bacheca',exact:true}).click();
+  await page.getByRole('button',{name:'Profilo attivo: Barbara. Cambia profilo',exact:true}).click();
+  await page.getByRole('dialog',{name:'Chi compila?'}).getByRole('button',{name:'Matteo',exact:true}).click();
   for (const width of [320, 390, 430, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Horizontal overflow at ${width}px`);
@@ -204,6 +224,8 @@ try {
   await phone1.setOffline(true);
   await a.getByRole('button', { name: 'La mia settimana', exact: true }).click();
   await a.getByRole('group', { name: 'Martedì 15, cena', exact: true }).getByRole('button', { name: 'Fuori', exact: true }).click();
+  await a.getByRole('checkbox',{name:'Martedì 15, cena: anche Martina',exact:true}).click();
+  await expect(a.getByRole('checkbox',{name:'Martedì 15, cena: anche Martina',exact:true})).toBeChecked();
   await a.getByRole('button', { name: 'Conferma settimana' }).click();
   await a.getByText('Settimana confermata.', { exact: true }).waitFor();
   // Service worker availability is checked through its public registration API, not a fake online flag.
@@ -221,10 +243,12 @@ try {
   await a.locator('.sync-status').filter({ hasText: 'Aggiornata alle' }).waitFor();
   await b.getByRole('button', { name: 'Aggiorna', exact: true }).click();
   await b.locator('.sync-status').filter({ hasText: 'Aggiornata alle' }).waitFor();
-  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveText('Fuori');
+  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveAccessibleName('Fuori; Martina è a casa');
+  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByText('Martina c’è',{exact:true})).toBeVisible();
   await b.getByRole('button',{name:/Notifiche: \d+ modifiche da leggere/}).click();
   await expect(b.getByRole('dialog',{name:'Notifiche'})).toContainText('Matteo ha modificato le proprie scelte');
   await expect(b.getByRole('dialog',{name:'Notifiche'})).toContainText('Cena: A casa → Fuori');
+  await expect(b.getByRole('dialog',{name:'Notifiche'})).toContainText('Cena di Martina: Fuori → A casa');
   assert(!/\d{2}:\d{2}|Confermata il/.test(await b.getByRole('dialog',{name:'Notifiche'}).innerText()));
   await b.screenshot({path:'docs/notifiche.png'});
   await b.getByRole('button',{name:'Chiudi',exact:true}).click();
@@ -259,7 +283,7 @@ try {
   await b.getByRole('button',{name:'Conserva la versione online',exact:true}).click();
   await b.getByRole('dialog',{name:'Ci sono due versioni'}).waitFor({state:'hidden'});
   await b.getByRole('button',{name:'Bacheca',exact:true}).click();
-  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveAccessibleName('Da confermare');
+  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveAccessibleName('Da confermare; Martina è a casa');
   assert.deepEqual(errors,[]);
   console.log('Browser QA passed: responsive layouts, drafts, encrypted sync, code-only login, profile selection, accidental-family recovery by invitation, invalid-code preservation, previous-board restore, offline edits, backup and conflict resolution.');
 } finally {
