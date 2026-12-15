@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { addDays, dayLabel, emptyDays, emptyGuestDays, SLOTS, LABELS, STATES, submissionKey } from '../calendar.js';
+import { useEffect, useState } from 'react';
+import { addDays, dayLabel, dateKey, monday, emptyDays, emptyGuestDays, SLOTS, LABELS, STATES, submissionKey } from '../calendar.js';
 import { Icon } from './Icons.jsx';
 import { WeekNav } from './WeekNav.jsx';
-export function WeekForm({ store, week, member, onMove, perform }) {
-  const [expanded, setExpanded] = useState([0, 1]);
+export function WeekForm({ store, week, member, onMove, perform, today = new Date() }) {
+  const todayKey = dateKey(today);
+  const [expanded, setExpanded] = useState(() => dateKey(week) === dateKey(monday(today)) ? [(today.getDay() + 6) % 7] : []);
+  useEffect(() => { setExpanded(dateKey(week) === dateKey(monday(today)) ? [(today.getDay() + 6) % 7] : []); }, [todayKey, dateKey(week)]);
   const key = submissionKey(member, week);
   const submission = store.state.records[key];
   const draft = store.state.drafts[key];

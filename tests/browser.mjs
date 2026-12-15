@@ -34,6 +34,15 @@ try {
   await mkdir('docs', { recursive: true });
   await page.screenshot({ path: 'docs/bacheca.png' });
   await page.getByRole('button', { name: 'La mia settimana', exact: true }).click();
+  await expect(page.getByRole('button',{name:'Martedì 15',exact:true})).toHaveAttribute('aria-expanded','true');
+  assert.equal(await page.locator('.edit-day.expanded').count(),1);
+  await page.getByRole('button',{name:'Settimana precedente',exact:true}).click();
+  assert.equal(await page.locator('.edit-day.expanded').count(),0);
+  await page.getByRole('button',{name:'Settimana successiva',exact:true}).click();
+  assert.equal(await page.locator('.edit-day.expanded').count(),1);
+  await page.getByRole('button',{name:'Settimana successiva',exact:true}).click();
+  assert.equal(await page.locator('.edit-day.expanded').count(),0);
+  await page.getByRole('button',{name:'Settimana precedente',exact:true}).click();
   await page.screenshot({ path: 'docs/settimana.png' });
   await page.getByRole('group', { name: 'Martedì 15, pranzo', exact: true }).getByRole('button', { name: 'A casa', exact: true }).click();
   await page.getByText('Bozza salvata sul telefono, ancora da confermare.').waitFor();
@@ -70,6 +79,14 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Form horizontal overflow at ${width}px`);
     await page.getByRole('button', { name: 'Bacheca', exact: true }).click();
   }
+  await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
+  await page.clock.setFixedTime(new Date('2026-12-21T10:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByRole('button',{name:'Lunedì 21',exact:true})).toHaveAttribute('aria-expanded','true');
+  assert.equal(await page.locator('.edit-day.expanded').count(),1);
+  await page.getByRole('button',{name:'Settimana precedente',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Lunedì 14',exact:true})).toHaveAttribute('aria-expanded','false');
+  assert.equal(await page.locator('.edit-day.expanded').count(),0);
   await demo.close();
 
   // Two independent browser contexts represent two phones. No real family credentials are used.

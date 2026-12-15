@@ -49,6 +49,8 @@ La home mostra un avviso giallo se ci sono scelte “?” per il giorno corrente
 
 Solo nella settimana del profilo Matteo compare **Anche Martina**, una spunta indipendente per pranzo, cena e notte di ciascun giorno. Parte sempre disattivata e diventa visibile agli altri dopo **Conferma settimana**. Nella riga di Matteo la bacheca mostra **Martina c’è** nelle caselle selezionate e la include nei conteggi di pranzo/cena. Non serve un nuovo profilo o una nuova configurazione Supabase. Le sue presenze seguono cifratura, bozze, backup, sincronizzazione e risoluzione dei conflitti della settimana di Matteo; le modifiche sono riconoscibili nel campanello. Martina può essere indicata a casa anche quando Matteo è fuori.
 
+In **La mia settimana** si apre inizialmente solo il giorno corrente nella settimana attuale. Le altre settimane partono con tutti i giorni chiusi. Quando cambia il giorno l'apertura viene aggiornata; al cambio di settimana l'app passa alla nuova settimana se si stava consultando quella corrente, anche dopo averla lasciata sospesa sul telefono. Le settimane precedenti rimangono consultabili con le frecce e i loro dati non vengono cancellati.
+
 Per ricevere il messaggio generico **Il calendario è stato modificato** anche ad app chiusa, attivare il backend push sul progetto Supabase esistente seguendo [la guida](docs/attivazione-notifiche.md), poi autorizzare il campanello su ogni telefono. Il codice è pronto, ma pubblicare il sito da solo non attiva la funzione server. Nessun dettaglio del calendario viene incluso nel messaggio push.
 
 Sito della famiglia: https://mcernuto.github.io/a-casa/ — codice: https://github.com/mcernuto/a-casa.

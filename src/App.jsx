@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addDays, monday, dayLabel, parseDate, dateKey, LABELS, SLOTS, todayDoubts, activity } from './calendar.js';
 import { openStore, restorePreviousStore } from './store.js';
 import { Board } from './components/Board.jsx';
@@ -49,6 +49,16 @@ function FamilyApp({ store, onExitDemo, onRecover, onRestorePrevious }) {
   const [memberOpen, setMemberOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(new URLSearchParams(location.search).get('notifiche') === '1');
   const [today, setToday] = useState(new Date());
+  const currentWeek = dateKey(monday(today));
+  const lastCurrentWeek = useRef(currentWeek);
+  useEffect(() => {
+    if (lastCurrentWeek.current !== currentWeek) {
+      const previous = lastCurrentWeek.current;
+      setWeek(shown => dateKey(shown) === previous ? monday(today) : shown);
+      setDay((today.getDay() + 6) % 7);
+      lastCurrentWeek.current = currentWeek;
+    }
+  }, [currentWeek]);
   const [toast, setToast] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -89,7 +99,7 @@ function FamilyApp({ store, onExitDemo, onRecover, onRestorePrevious }) {
     {view === 'board' && <button className="active-profile" aria-label={`Profilo attivo: ${profiles.find(p => p.id === member)?.name}. Cambia profilo`} onClick={() => setMemberOpen(true)}><span>Profilo attivo: <strong>{profiles.find(p => p.id === member)?.name}</strong></span><span className="profile-change">Cambia<Icon name="down"/></span></button>}
     <main className={`main-content ${view === 'week' ? 'week-view' : ''}`} id="contenuto">
       {view === 'board' && doubts.length > 0 && <aside className="today-warning" role="status" key={dateKey(today)}><strong>Oggi ci sono scelte da confermare</strong>{doubts.map(row => <p key={row.id}>{row.name}: {row.states.flatMap((state, slot) => state === 'maybe' ? [SLOTS[slot].toLowerCase()] : []).join(', ')}</p>)}</aside>}
-      {view === 'board' ? <Board records={store.state.records} profiles={profiles} week={week} day={day} onDay={setDay} onMove={moveWeek}/> : <WeekForm key={`${member}-${week.toISOString()}`} store={store} week={week} member={member} onMove={moveWeek} perform={perform}/>}
+      {view === 'board' ? <Board records={store.state.records} profiles={profiles} week={week} day={day} onDay={setDay} onMove={moveWeek}/> : <WeekForm key={`${member}-${week.toISOString()}`} store={store} week={week} member={member} onMove={moveWeek} perform={perform} today={today}/>}
       {!store.demo && <div className="sync-status" role="status">{!online ? 'Sei offline. Le modifiche restano su questo telefono.' : store.meta.config ? store.status || 'Da sincronizzare' : 'Solo su questo dispositivo · collega la famiglia dalle impostazioni'}{store.meta.config && <button className="text-button" onClick={() => perform(store.sync())}>Aggiorna</button>}</div>}
       {store.error && <div className="error" role="alert"><p>{store.error}</p>{store.errorCode === 'family-access' && <button className="secondary" onClick={onRecover}>Entra nella bacheca di famiglia</button>}</div>}
     </main>
