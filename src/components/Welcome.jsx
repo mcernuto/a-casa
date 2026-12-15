@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import { DEFAULT_NAMES } from '../calendar.js';
+import { createStore, joinStore } from '../store.js';
+import { Icon } from './Icons.jsx';
+export function Welcome({ onStore, onDemo, invitation }) {
+  const [mode, setMode] = useState(invitation ? 'join' : 'start');
+  const [names, setNames] = useState(DEFAULT_NAMES);
+  const [code, setCode] = useState(invitation?.code ?? '');
+  const [url, setUrl] = useState(invitation?.config?.url ?? '');
+  const [publicKey, setPublicKey] = useState(invitation?.config?.publicKey ?? '');
+  const [backup, setBackup] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [savedCode, setSavedCode] = useState(false);
+  const [created, setCreated] = useState(null);
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      if (mode === 'create') setCreated(await createStore(names));
+      else onStore(await joinStore(code, url || publicKey ? { url, publicKey } : null, backup));
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  return <main className="welcome"><div className="brand"><Icon name="home"/><span>A casa</span></div>
+    {created ? <><h1>La vostra bacheca è pronta.</h1><p>Conserva questo codice in un posto sicuro. Serve per aggiungere i telefoni della famiglia e recuperare l’accesso.</p><code className="recovery">{created.identity.recovery}</code><p className="muted">Chi ha questo codice può leggere e modificare la bacheca. Non inviarlo in questa chat.</p><label className="checkbox"><input type="checkbox" checked={savedCode} onChange={e => setSavedCode(e.target.checked)}/> Ho conservato il codice di recupero</label><button className="primary" disabled={!savedCode} onClick={() => onStore(created)}>Apri la bacheca</button><p className="muted">Per ora è su questo dispositivo. Il collegamento agli altri telefoni si configura da Famiglia.</p></> : <>
+      <h1>{mode === 'start' ? 'Ci vediamo a tavola.' : mode === 'create' ? 'La vostra famiglia' : 'Ritrova la bacheca'}</h1>
+      {mode === 'start' ? <><p>Una settimana, quattro persone. Pranzo, cena e notti fuori: tutto in un posto.</p><button className="primary" onClick={() => setMode('create')}>Crea la bacheca di famiglia</button><button className="secondary" onClick={() => setMode('join')}>Ho un codice di recupero</button><button className="text-button" onClick={onDemo}>Prova con dati di esempio</button></> : <form onSubmit={submit}>
+        {mode === 'create' ? <><p>Inserisci i quattro nomi. Potrai cambiarli quando vuoi.</p>{names.map((name, i) => <label key={i}>Persona {i + 1}<input required maxLength={32} value={name} onChange={e => setNames(names.map((n, j) => i === j ? e.target.value : n))}/></label>)}</> : <>
+          <label>Codice di recupero<textarea required autoComplete="off" autoCapitalize="off" spellCheck="false" value={code} onChange={e => setCode(e.target.value)}/></label>
+          <p>Inserisci il collegamento usato sul primo telefono, oppure scegli un backup cifrato.</p>
+          <label>Indirizzo del progetto Supabase<input type="url" value={url} onChange={e => setUrl(e.target.value)}/></label>
+          <label>Chiave pubblica publishable / anon<input autoCapitalize="off" spellCheck="false" value={publicKey} onChange={e => setPublicKey(e.target.value)}/></label>
+          <label>Backup cifrato (facoltativo)<input type="file" accept=".json,application/json" onChange={async e => { try { const file = e.target.files[0]; if (file?.size > 2000000) throw new Error('Il file è troppo grande.'); setBackup(file ? await file.text() : ''); } catch (error) { setError(error.message); } }}/></label>
+        </>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'Un momento…' : mode === 'create' ? 'Crea bacheca' : 'Apri la bacheca'}</button><button type="button" className="text-button" onClick={() => setMode('start')}>Indietro</button>
+      </form>}
+    </>}
+  </main>;
+}
