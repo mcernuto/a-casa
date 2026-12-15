@@ -8,6 +8,7 @@ export class BoardStore {
   queue = Promise.resolve();
   status = '';
   error = '';
+  errorCode = '';
   conflicts = null;
   version = 0;
   constructor(identity, state, meta = {}, demo = false) {
@@ -31,10 +32,10 @@ export class BoardStore {
     // Serialize writes across tabs as well as within a screen, so one tab cannot erase another's drafts.
     const result = this.queue.then(() => !this.demo && navigator.locks ? navigator.locks.request('a-casa-write', work) : work());
     this.queue = result.catch(() => {});
-    return result.catch(error => { this.error = error.message; this.emit(); throw error; });
+    return result.catch(error => { this.error = error.message; this.errorCode = error.code ?? ''; this.emit(); throw error; });
   }
-  async persist(state = this.state, meta = this.meta) {
-    if (!this.demo) await saveVault({ recovery: this.identity.recovery, meta, envelope: await seal(this.identity, state) });
+  async persist(state = this.state, meta = this.meta, allowReplace = false) {
+    if (!this.demo) await saveVault({ recovery: this.identity.recovery, meta, envelope: await seal(this.identity, state) }, allowReplace);
     this.state = state; this.meta = meta; this.emit();
   }
   change(fn) {
@@ -74,7 +75,7 @@ export class BoardStore {
   sync(forceSnapshot) {
     return this.run(async () => {
       if (this.demo || !this.meta.config || !navigator.onLine || this.conflicts && !forceSnapshot) return;
-      this.status = 'Aggiornamento…'; this.error = ''; this.emit();
+      this.status = 'Aggiornamento…'; this.error = ''; this.errorCode = ''; this.emit();
       try {
         const result = await synchronize(this.identity, this.meta.config, this.state, forceSnapshot);
         if (result.conflict) {
@@ -151,7 +152,18 @@ export async function joinStore(code, config, backup) {
     store.state = synced;
   }
   if (!store.state.records.profiles) throw new Error('Per recuperare la bacheca serve il collegamento online oppure un backup.');
-  await store.persist();
+  await store.persist(store.state, store.meta, true);
   await updateFamilyName(store);
+  return store;
+}
+
+export async function restorePreviousStore() {
+  const saved = await getSaved('previous');
+  if (!saved) throw new Error('Non c’è una bacheca precedente su questo dispositivo.');
+  const identity = await identityFromRecovery(saved.recovery);
+  const state = await unseal(identity, saved.envelope);
+  validateRecords(state.records); validateRecords(state.baseline);
+  const store = new BoardStore(identity, state, saved.meta);
+  await store.persist(state, saved.meta, true);
   return store;
 }

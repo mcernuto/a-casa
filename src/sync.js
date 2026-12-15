@@ -33,7 +33,11 @@ export async function rpc(config, action, args) {
   } catch { throw new Error('Connessione assente o servizio non raggiungibile. Le scelte restano su questo telefono.'); }
   if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'Accesso rifiutato: controlla il codice e la configurazione.' : 'Il database non risponde correttamente. Controlla la configurazione e lo schema SQL.');
   const data = await response.json();
-  if (data?.error === 'access') throw new Error('Codice di accesso non riconosciuto dal database.');
+  if (data?.error === 'access') {
+    const error = new Error('Questa bacheca non è autorizzata nel database. Per entrare nella famiglia già configurata usa il codice o il QR del PC.');
+    error.code = 'family-access';
+    throw error;
+  }
   return data;
 }
 export async function synchronize(identity, config, state, forceSnapshot) {

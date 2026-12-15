@@ -51,6 +51,10 @@ La configurazione del sito è `public/config.json`, con i soli campi `url` e `pu
 
 Per passare dalla versione sul PC al sito, dal browser dove il database è già collegato apri **Famiglia → Apri la bacheca sul sito**. L’invito trasferisce codice e configurazione nel frammento dell’indirizzo, senza pubblicarli nel repository o inviarli al server web. Sul sito premi **Apri la bacheca**, scegli il tuo profilo e usa il QR per aggiungere i telefoni. Il pulsante compare nella versione locale dopo aver configurato il collegamento online.
 
+Per aggiungere un telefono non creare una nuova famiglia: usa **Ho un codice di recupero** oppure il QR del PC in **Famiglia → Mostra codice e invito**. Il QR funziona anche dalla versione locale e apre il sito HTTPS; è disponibile anche **Copia link d’invito**. La creazione di una nuova bacheca è riservata alla sezione **Prima configurazione**.
+
+Se sul telefono è già stata creata per errore una bacheca, apri il QR originale oppure **Famiglia → Entra nella bacheca di famiglia**. Il codice viene verificato prima del cambio. La bacheca lasciata resta sul dispositivo, con le scelte non sincronizzate: può essere recuperata da **Famiglia → Bacheche su questo dispositivo → Ripristina la bacheca precedente**. Nessuna autorizzazione del database viene allargata per aggirare un errore di accesso; un telefono nuovo deve entrare nella stessa famiglia già attivata sul PC.
+
 ## Installazione
 
 - **iPhone:** apri il sito HTTPS in Safari → Condividi → Aggiungi alla schermata Home → Apri come app web. Le diciture dipendono dalla versione di iOS.

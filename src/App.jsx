@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { addDays, monday, dayLabel, parseDate, LABELS } from './calendar.js';
-import { openStore } from './store.js';
+import { openStore, restorePreviousStore } from './store.js';
 import { Board } from './components/Board.jsx';
 import { WeekForm } from './components/WeekForm.jsx';
 import { Icon } from './components/Icons.jsx';
@@ -8,26 +8,38 @@ import { Welcome } from './components/Welcome.jsx';
 import { FamilyDialog } from './components/FamilyDialog.jsx';
 import { Modal } from './components/Modal.jsx';
 import { loadDefaultConfig } from './config.js';
+import { readInvitation } from './invite.js';
 
 export default function App({ invitation }) {
   const [store, setStore] = useState(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [defaultConfig, setDefaultConfig] = useState(null);
+  const [recovering, setRecovering] = useState(false);
+  const [activeInvitation, setActiveInvitation] = useState(invitation);
   useEffect(() => {
     Promise.all([openStore(new URLSearchParams(location.search).get('demo') === '1'), loadDefaultConfig()]).then(async ([saved, config]) => {
       setDefaultConfig(config);
       if (saved && !saved.demo && !saved.meta.config && config) await saved.configure(config);
+      if (saved && invitation && invitation.code !== saved.identity.recovery) setRecovering(true);
       setStore(saved);
     }).catch(e => setError(e.message)).finally(() => setReady(true));
   }, []);
+  useEffect(() => {
+    const acceptInvitation = () => {
+      const next = readInvitation();
+      if (next) { setActiveInvitation(next); setRecovering(true); }
+    };
+    window.addEventListener('hashchange', acceptInvitation);
+    return () => window.removeEventListener('hashchange', acceptInvitation);
+  }, []);
   if (!ready) return <p className="loading" role="status">Apro la bacheca…</p>;
   if (error && !store) return <main className="welcome"><h1>Il salvataggio non si apre.</h1><p className="error" role="alert">{error}</p><p>I dati esistenti non sono stati cancellati. Non eliminare i dati del browser.</p><button className="primary" onClick={() => location.reload()}>Riprova</button></main>;
-  if (!store) return <>{error && <p className="error page-error" role="alert">{error} Il salvataggio esistente non è stato cancellato.</p>}<Welcome invitation={invitation} defaultConfig={defaultConfig} onStore={setStore} onDemo={async () => { history.replaceState(null, '', '?demo=1'); setStore(await openStore(true)); }}/></>;
-  return <FamilyApp store={store} onExitDemo={async () => { history.replaceState(null, '', location.pathname); try { setStore(await openStore()); } catch(e) { setError(e.message); setStore(null); } }}/>
+  if (!store || recovering) return <>{error && <p className="error page-error" role="alert">{error} Il salvataggio esistente non è stato cancellato.</p>}<Welcome key={activeInvitation?.code ?? 'manual'} invitation={activeInvitation} initialMode={recovering ? 'join' : undefined} onCancel={store ? () => { setRecovering(false); setActiveInvitation(null); } : undefined} defaultConfig={defaultConfig} onStore={next => { setStore(next); setRecovering(false); setActiveInvitation(null); }} onDemo={async () => { history.replaceState(null, '', '?demo=1'); setStore(await openStore(true)); }}/></>;
+  return <FamilyApp key={store.identity.room} store={store} onRecover={() => { setActiveInvitation(null); setRecovering(true); }} onRestorePrevious={async () => { await store.queue; const previous = await restorePreviousStore(); setStore(previous); }} onExitDemo={async () => { history.replaceState(null, '', location.pathname); try { setStore(await openStore()); } catch(e) { setError(e.message); setStore(null); } }}/>
 }
 
-function FamilyApp({ store, onExitDemo }) {
+function FamilyApp({ store, onExitDemo, onRecover, onRestorePrevious }) {
   useSyncExternalStore(store.subscribe, store.snapshot);
   const [view, setView] = useState('board');
   const [week, setWeek] = useState(monday());
@@ -65,11 +77,11 @@ function FamilyApp({ store, onExitDemo }) {
     <main className={`main-content ${view === 'week' ? 'week-view' : ''}`} id="contenuto">
       {view === 'board' ? <Board records={store.state.records} profiles={profiles} week={week} day={day} onDay={setDay} onMove={moveWeek}/> : <WeekForm key={`${member}-${week.toISOString()}`} store={store} week={week} member={member} onMove={moveWeek} perform={perform}/>}
       {!store.demo && <div className="sync-status" role="status">{!online ? 'Sei offline. Le modifiche restano su questo telefono.' : store.meta.config ? store.status || 'Da sincronizzare' : 'Solo su questo dispositivo · collega la famiglia dalle impostazioni'}{store.meta.config && <button className="text-button" onClick={() => perform(store.sync())}>Aggiorna</button>}</div>}
-      {store.error && <p className="error" role="alert">{store.error}</p>}
+      {store.error && <div className="error" role="alert"><p>{store.error}</p>{store.errorCode === 'family-access' && <button className="secondary" onClick={onRecover}>Entra nella bacheca di famiglia</button>}</div>}
     </main>
     <nav className="bottom-nav" aria-label="Navigazione principale"><button aria-current={view === 'board' ? 'page' : undefined} onClick={() => setView('board')}><Icon name="home"/><span>Bacheca</span></button><button aria-current={view === 'week' ? 'page' : undefined} onClick={() => setView('week')}><Icon name="calendar"/><span>La mia settimana</span></button></nav>
     {toast && <div className="toast" role="status">{toast}</div>}
-    {familyOpen && <FamilyDialog store={store} onClose={() => setFamilyOpen(false)} perform={perform} installPrompt={installPrompt}/>}
+    {familyOpen && <FamilyDialog store={store} onClose={() => setFamilyOpen(false)} onRecover={onRecover} onRestorePrevious={onRestorePrevious} perform={perform} installPrompt={installPrompt}/>}
     {memberOpen && <Modal title="Chi compila?" onClose={() => setMemberOpen(false)}><div className="member-list">{profiles.map(p => <button className="secondary" aria-pressed={p.id === member} key={p.id} onClick={async () => { await perform(store.select(p.id)); setMemberOpen(false); }}>{p.name}</button>)}</div></Modal>}
     {store.conflicts && !familyOpen && <Modal title="Ci sono due versioni"><p>Queste scelte sono state modificate anche su un altro telefono. Nessuna versione è stata sovrascritta.</p><div className="conflict-comparison">{store.conflicts.conflicts.map(key => <div key={key}><h3>{key === 'profiles' ? 'Nomi della famiglia' : `${profiles.find(p => key.endsWith(p.id))?.name ?? 'Persona'} · ${key.split(':')[1]}`}</h3><p><strong>Su questo telefono</strong></p><ConflictValue recordKey={key} value={store.state.pending[key]?.value}/><p><strong>Online</strong></p><ConflictValue recordKey={key} value={store.conflicts.remote[key]}/></div>)}</div><button className="primary" onClick={() => perform(store.sync(store.conflicts.remote))}>Invia la versione di questo telefono</button><button className="secondary" onClick={async () => { await perform(store.useOnline()); await perform(store.sync()); }}>Conserva la versione online</button></Modal>}
   </div>;

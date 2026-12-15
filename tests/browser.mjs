@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { identityFromRecovery, unseal, encode } from '../src/crypto.js';
+import { identityFromRecovery, unseal, encode, newRecovery } from '../src/crypto.js';
 
 const base = process.env.A_CASA_TEST_URL || 'http://127.0.0.1:5175/';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -48,6 +48,7 @@ try {
   await a.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
   a.on('pageerror', e => errors.push(e.message));
   await a.goto(base);
+  await a.getByText('Prima configurazione',{exact:true}).click({timeout:5000});
   await a.getByRole('button', { name: 'Crea la bacheca di famiglia' }).click();
   await a.getByRole('button', { name: 'Crea bacheca', exact: true }).click();
   await a.locator('.recovery').waitFor();
@@ -141,6 +142,43 @@ try {
   await c.getByRole('heading',{name:'Chi c’è a tavola?',exact:true}).waitFor();
   await phone3.close();
 
+  // Recover from accidentally creating a second family on an already-used phone.
+  const phone4 = await browser.newContext({viewport:{width:390,height:844}});
+  await phone4.route('https://test.supabase.co/rest/v1/rpc/**',routeApi);
+  await phone4.route('**/config.json',route=>route.fulfill({json:{url:'https://test.supabase.co',publicKey:'sb_publishable_test1234567890'}}));
+  const d = await phone4.newPage();
+  await d.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
+  await d.goto(base);
+  await d.getByText('Prima configurazione',{exact:true}).click();
+  await d.getByRole('button',{name:'Crea la bacheca di famiglia',exact:true}).click();
+  await d.getByLabel('Persona 4',{exact:true}).fill('Locale');
+  await d.getByRole('button',{name:'Crea bacheca',exact:true}).click();
+  await d.getByRole('checkbox').check();
+  await d.getByRole('button',{name:'Apri la bacheca',exact:true}).click();
+  await d.getByRole('button',{name:'Matteo',exact:true}).click();
+  await d.reload();
+  await d.getByRole('button',{name:'Entra nella bacheca di famiglia',exact:true}).waitFor();
+  await d.getByRole('button',{name:'Entra nella bacheca di famiglia',exact:true}).click();
+  await d.getByRole('textbox',{name:'Codice di recupero',exact:true}).fill(newRecovery());
+  await d.getByRole('button',{name:'Apri la bacheca',exact:true}).click();
+  await d.getByRole('alert').waitFor();
+  await d.getByRole('button',{name:'Torna alla bacheca attuale',exact:true}).click();
+  await expect(d.getByRole('table')).toContainText('Locale');
+  // An invitation must work even when this phone has another family saved already.
+  await d.getByRole('button',{name:'Entra nella bacheca di famiglia',exact:true}).click();
+  await d.goto(`${base}#invito=${invitation}`);
+  await expect(d.getByRole('textbox',{name:'Codice di recupero',exact:true})).toHaveValue(recovery);
+  await d.getByRole('button',{name:'Apri la bacheca',exact:true}).click({timeout:5000});
+  await d.getByRole('heading',{name:'Chi sei?',exact:true}).waitFor();
+  await d.getByRole('button',{name:'Matteo',exact:true}).click();
+  await expect(d.getByRole('table')).toContainText('Stefano');
+  await expect(d.getByRole('table')).not.toContainText('Locale');
+  await d.getByRole('button',{name:'Famiglia',exact:true}).click();
+  await d.getByText('Bacheche su questo dispositivo',{exact:true}).click();
+  await d.getByRole('button',{name:'Ripristina la bacheca precedente',exact:true}).click();
+  await expect(d.getByRole('table')).toContainText('Locale');
+  await phone4.close();
+
   // A confirmed change survives a reload while offline. The other phone keeps the old confirmed version.
   await phone1.setOffline(true);
   await a.getByRole('button', { name: 'La mia settimana', exact: true }).click();
@@ -195,7 +233,7 @@ try {
   await b.getByRole('button',{name:'Bacheca',exact:true}).click();
   await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveText('Da confermare');
   assert.deepEqual(errors,[]);
-  console.log('Browser QA passed: design screenshots, 320/390/430/584/1440 layouts, drafts, confirmation, encrypted PostgreSQL sync, recovery by code alone, profile selection, reload, offline app and queued edits, encrypted backup, conflicting offline edits and explicit resolution.');
+  console.log('Browser QA passed: responsive layouts, drafts, encrypted sync, code-only login, profile selection, accidental-family recovery by invitation, invalid-code preservation, previous-board restore, offline edits, backup and conflict resolution.');
 } finally {
   await browser.close(); await db.close();
 }

@@ -2,20 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles.css';
-import { decode } from './crypto.js';
-
-// Invite secrets stay in the fragment (not sent to the server), then leave browser history immediately.
-let invitation;
-if (location.hash.startsWith('#invito=')) {
-  const encoded = location.hash.slice(8);
-  history.replaceState(null, '', location.pathname + location.search);
-  try {
-    if (encoded.length < 6000) {
-      const parsed = JSON.parse(new TextDecoder().decode(decode(encoded)));
-      if (typeof parsed.code === 'string') invitation = parsed;
-    }
-  } catch { /* Invalid invites fall back to manual entry. */ }
-}
+import { readInvitation } from './invite.js';
+const invitation = readInvitation();
 
 class ErrorBoundary extends React.Component {
   state = { error: false };
