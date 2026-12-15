@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newRecovery, identityFromRecovery, seal, unseal } from '../src/crypto.js';
 import { monday, dateKey, addDays, emptyDays, submissionKey, summary, validateRecord, exampleRecords, weekLabel } from '../src/calendar.js';
-import { reconcile, validateConfig, synchronize } from '../src/sync.js';
+import { reconcile, validateConfig, synchronize, calendarChanged } from '../src/sync.js';
 
 test('calendar: Sunday, year boundary and DST retain local calendar days', () => {
   assert.equal(dateKey(monday(new Date(2027,0,3))), '2026-12-28');
@@ -44,6 +44,19 @@ test('backend configuration rejects unexpected hosts and privileged keys', () =>
   assert.throws(()=>validateConfig({url:'https://test.supabase.co',publicKey:'sb_secret_123456789000'}));
   const privileged=`eyJ.${Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url')}.signature`;
   assert.throws(()=>validateConfig({url:'https://test.supabase.co',publicKey:privileged}));
+});
+
+test('push is requested only for actual confirmed choices, including Martina, not names or repeated confirmations', () => {
+  const key=submissionKey('p2',monday());
+  const base={days:emptyDays(),confirmedAt:new Date().toISOString()};
+  assert.equal(calendarChanged({}, {[key]:{value:base}}),false);
+  assert.equal(calendarChanged({[key]:base}, {[key]:{value:{...base,confirmedAt:'2026-12-15T12:00:00Z'}}}),false);
+  assert.equal(calendarChanged({}, {profiles:{value:[]}}),false);
+  const changed=structuredClone(base); changed.days[1][1]='away';
+  assert.equal(calendarChanged({[key]:base},{[key]:{value:changed}}),true);
+  const guest=structuredClone(base); guest.martina=emptyDays().map(day=>day.map(()=> 'away')); guest.martina[2][0]='home';
+  assert.equal(calendarChanged({[key]:base},{[key]:{value:guest}}),true);
+  assert.equal(calendarChanged({[key]:guest},{[key]:{value:base}}),true);
 });
 test('sync encrypts writes and retries a CAS race without losing another member', async t => {
   const identity=await identityFromRecovery(newRecovery());

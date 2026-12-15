@@ -79,6 +79,17 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Form horizontal overflow at ${width}px`);
     await page.getByRole('button', { name: 'Bacheca', exact: true }).click();
   }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
+  for (let change=0;change<6;change++) {
+    await page.getByRole('group',{name:'Martedì 15, pranzo',exact:true}).getByRole('button',{name:change%2===0?'Fuori':'A casa',exact:true}).click();
+    await page.getByRole('button',{name:'Conferma settimana',exact:true}).click();
+  }
+  await page.getByRole('button',{name:/^Notifiche/}).click();
+  await expect(page.getByRole('heading',{name:'Ultime 5 modifiche',exact:true})).toBeVisible();
+  await expect(page.locator('.activity-list section')).toHaveCount(5);
+  await page.screenshot({path:'docs/notifiche-5.png'});
+  await page.getByRole('button',{name:'Chiudi',exact:true}).click();
   await page.getByRole('button',{name:'La mia settimana',exact:true}).click();
   await page.clock.setFixedTime(new Date('2026-12-21T10:00:00Z'));
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));

@@ -59,7 +59,12 @@ test('real PostgreSQL schema denies direct access, checks capability and uses at
     assert.deepEqual(queued[0].body,{action:'dispatch',room:identity.room});
     assert.equal(queued[0].headers['x-ac-webhook'],'test-webhook-secret');
     assert.equal(queued[0].headers.apikey,'sb_publishable_XgFpKSirpbWhssNpgGX7IQ_qHkN6tCC');
+    await db.exec('set role anon;');
+    const silentEnvelope={...await seal(identity,{private:'Unchanged choices'}),notify:false};
+    assert.deepEqual(await write(identity.auth,2,silentEnvelope),{ok:true,revision:3});
+    await db.exec('reset role;');
+    assert.equal((await db.query('select * from net.requests')).rows.length,1);
     await db.exec(`create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language plpgsql as $$ begin raise exception 'Network unavailable'; end; $$; set role anon;`);
-    assert.deepEqual(await write(identity.auth,2,await seal(identity,{private:'Still saved if push fails'})),{ok:true,revision:3});
+    assert.deepEqual(await write(identity.auth,3,{...await seal(identity,{private:'Still saved if push fails'}),notify:true}),{ok:true,revision:4});
   } finally { await db.close(); }
 });

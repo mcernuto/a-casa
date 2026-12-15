@@ -5,6 +5,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 declare webhook_secret text;
 begin
   if new.envelope is not distinct from old.envelope then return new; end if;
+  if new.envelope->'notify' = 'false'::jsonb then return new; end if;
   select decrypted_secret into webhook_secret from vault.decrypted_secrets where name = 'ac_push_webhook';
   if webhook_secret is not null then
     perform net.http_post(

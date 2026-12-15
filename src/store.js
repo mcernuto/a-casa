@@ -62,7 +62,9 @@ export class BoardStore {
       const martina = key.endsWith(':p2') ? state.guestDrafts?.[key] ?? state.records[key]?.martina : undefined;
       const guestItems = martina ? choiceChanges(state.records[key]?.martina ?? emptyGuestDays(), martina).map(item => ({ ...item, guest: 'martina' })) : [];
       for (const batch of [items, guestItems]) if (batch.length) changes.push({ id: crypto.randomUUID(), device, by: this.meta.member, order: confirmedAt, items: batch });
-      this.record(key, { days, ...(martina ? { martina } : {}), confirmedAt, changes: changes.slice(-20) }, state);
+      if (!state.records[key] || items.length || guestItems.length) {
+        this.record(key, { days, ...(martina ? { martina } : {}), confirmedAt, changes: changes.slice(-20) }, state);
+      }
       delete state.drafts[key];
       if (state.guestDrafts) delete state.guestDrafts[key];
       this.error = ''; await this.persist(state, { ...this.meta, device });

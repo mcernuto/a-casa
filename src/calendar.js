@@ -18,7 +18,7 @@ export function choiceChanges(before, after) {
 }
 export function activity(records) {
   return Object.entries(records).filter(([key]) => key.startsWith('week:'))
-    .flatMap(([key, record]) => (record.changes ?? []).map(change => ({ ...change, week: key.split(':')[1], member: key.split(':')[2] })))
+    .flatMap(([key, record]) => [...(record.changes ?? [])].reverse().map(change => ({ ...change, week: key.split(':')[1], member: key.split(':')[2] })))
     .sort((a, b) => b.order.localeCompare(a.order));
 }
 export function dateKey(date) {

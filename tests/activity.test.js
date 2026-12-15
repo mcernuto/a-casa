@@ -21,6 +21,12 @@ test('today warning expires at midnight and includes explicit night doubts only'
   assert.deepEqual(todayDoubts(records, records.profiles, today).map(p=>p.id), ['p0','p3']);
 });
 
+test('activity shows newest entries first even when changes share the same millisecond', () => {
+  const key=submissionKey('p2',monday());
+  const records={[key]:{changes:Array.from({length:8},(_,index)=>({id:String(index),order:'2026-12-15T10:00:00Z'}))}};
+  assert.deepEqual(activity(records).slice(0,5).map(change=>change.id),['7','6','5','4','3']);
+});
+
 test('only confirmed changed choices create encrypted activity; drafts and repeated confirmation do not', async () => {
   const state = { records: { profiles: exampleRecords(monday()).profiles }, baseline: {}, pending: {}, drafts: {} };
   const store = new BoardStore({}, state, { member: 'p1' }, true);
@@ -32,6 +38,13 @@ test('only confirmed changed choices create encrypted activity; drafts and repea
   assert.deepEqual(events[0].items,[{day:1,slot:1,from:'home',to:'away'}]);
   validateRecord(key,store.state.records[key]);
   await store.confirm(key); assert.equal(activity(store.state.records).length,1);
+  const previous = structuredClone(store.state.records[key]);
+  store.state.pending = {};
+  await store.setDraft(key, structuredClone(previous.days));
+  await store.confirm(key);
+  assert.deepEqual(store.state.pending, {});
+  assert.deepEqual(store.state.records[key], previous);
+  assert.equal(store.state.drafts[key], undefined);
   await store.markActivityRead(); assert(store.meta.seenActivity.includes(events[0].id));
   assert.deepEqual(choiceChanges(undefined, emptyDays()),[]);
   assert.throws(()=>validateRecord(key,{...store.state.records[key],changes:[{...events[0],items:[{day:8,slot:1,from:'home',to:'away'}]}]}));

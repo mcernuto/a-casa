@@ -1,6 +1,12 @@
 import { seal, unseal } from './crypto.js';
-import { validateRecords } from './calendar.js';
+import { validateRecords, choiceChanges, emptyDays, emptyGuestDays } from './calendar.js';
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function calendarChanged(remote, pending) {
+  return Object.entries(pending).some(([key, { value }]) => key.startsWith('week:') && (
+    choiceChanges(remote[key]?.days ?? emptyDays(), value.days).length > 0 ||
+    choiceChanges(remote[key]?.martina ?? emptyGuestDays(), value.martina ?? emptyGuestDays()).length > 0
+  ));
+}
 export function reconcile(remote, pending) {
   const records = { ...remote };
   const conflicts = [];
@@ -51,6 +57,8 @@ export async function synchronize(identity, config, state, forceSnapshot) {
     if (merged.conflicts.length && !equal(remote, forceSnapshot)) return { conflict: true, remote, conflicts: merged.conflicts };
     if (!Object.keys(state.pending).length) return { ...state, records: remote, baseline: remote, pending: {} };
     const envelope = await seal(identity, validateRecords(merged.records));
+    // The server sees only whether a confirmed choice changed; people and choices remain encrypted.
+    envelope.notify = calendarChanged(remote, state.pending);
     const written = await rpc(config, 'write', { ...args, p_revision: result.revision, p_envelope: envelope });
     if (written?.ok) return { ...state, records: merged.records, baseline: merged.records, pending: {} };
     if (!written?.conflict) throw new Error('Il database non ha confermato il salvataggio.');
