@@ -33,7 +33,7 @@ export function WeekForm({ store, week, member, onMove, perform }) {
       const open = expanded.includes(day); const label = dayLabel(addDays(week, day));
       return <section className={`edit-day ${open ? 'expanded' : ''}`} key={day}>
         <h2><button aria-expanded={open} aria-controls={`day-${day}`} onClick={() => setExpanded(open ? expanded.filter(d => d !== day) : [...expanded, day])}>{label}<Icon name={open ? 'down' : 'right'}/></button></h2>
-        {open && <div id={`day-${day}`}>{SLOTS.map((slot, index) => <div className="choice-row" key={slot}><span>{slot}</span><div className="segmented" role="group" aria-label={`${label}, ${slot.toLowerCase()}`}>{STATES.map(state => <button key={state} aria-label={LABELS[state]} aria-pressed={choices[index] === state} disabled={busy} onClick={() => change(day, index, state)}>{state === 'maybe' ? '?' : LABELS[state]}</button>)}</div></div>)}</div>}
+        {open && <div id={`day-${day}`}>{SLOTS.map((slot, index) => <div className="choice-row" key={slot}><span>{slot}</span><div className="segmented" role="group" aria-label={`${label}, ${slot.toLowerCase()}`}>{STATES.map(state => <button key={state} data-state={state} aria-label={LABELS[state]} aria-pressed={choices[index] === state} disabled={busy} onClick={() => change(day, index, state)}>{state === 'maybe' ? '?' : LABELS[state]}</button>)}</div></div>)}</div>}
       </section>;
     })}</div>
     <div className="confirm-area"><button className="primary" disabled={busy} onClick={confirm}>{busy ? 'Salvataggio…' : 'Conferma settimana'}</button>

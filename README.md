@@ -65,6 +65,7 @@ Una volta installata si apre dalla propria icona. Gli aggiornamenti si scaricano
 ## Uso quotidiano
 
 - La mamma apre **Bacheca**, cambia giorno e vede chi è presente e quanti pasti sono confermati.
+- La home mostra **Profilo attivo** con il proprio nome e il comando **Cambia**. Gli stati sono verdi per A casa, rossi per Fuori e gialli per i dubbi; nella tabella il dubbio appare come **?**, con il nome accessibile Da confermare. Le scelte settimanali usano gli stessi colori.
 - Ogni persona apre **La mia settimana**, sceglie i valori e preme **Conferma settimana**. Le bozze restano cifrate sul suo dispositivo e non modificano il riepilogo prima dell’invio.
 - La settimana non compilata parte interamente **A casa**, anche nel riepilogo. **Fuori** e **Da confermare** sono scelte esplicite; i dubbi non vengono conteggiati fra i presenti. Le scelte già salvate restano invariate.
 - Una conferma può includere dei dubbi. Le scelte restano modificabili dopo l’invio.

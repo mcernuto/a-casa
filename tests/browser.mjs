@@ -17,6 +17,12 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${base}?demo=1`);
   await page.getByRole('heading', { name: 'Chi c’è a tavola?' }).waitFor();
+  await expect(page.getByRole('button',{name:'Profilo attivo: Matteo. Cambia profilo',exact:true})).toBeVisible({timeout:5000});
+  await page.getByRole('button',{name:'Profilo attivo: Matteo. Cambia profilo',exact:true}).click();
+  await page.getByRole('dialog',{name:'Chi compila?'}).getByRole('button',{name:'Stefano',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Profilo attivo: Stefano. Cambia profilo',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Profilo attivo: Stefano. Cambia profilo',exact:true}).click();
+  await page.getByRole('dialog',{name:'Chi compila?'}).getByRole('button',{name:'Matteo',exact:true}).click();
   assert.match(await page.locator('.meal-summary').innerText(), /3 persone/);
   await mkdir('docs', { recursive: true });
   await page.screenshot({ path: 'docs/bacheca.png' });
@@ -231,7 +237,7 @@ try {
   await b.getByRole('button',{name:'Conserva la versione online',exact:true}).click();
   await b.getByRole('dialog',{name:'Ci sono due versioni'}).waitFor({state:'hidden'});
   await b.getByRole('button',{name:'Bacheca',exact:true}).click();
-  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveText('Da confermare');
+  await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveAccessibleName('Da confermare');
   assert.deepEqual(errors,[]);
   console.log('Browser QA passed: responsive layouts, drafts, encrypted sync, code-only login, profile selection, accidental-family recovery by invitation, invalid-code preservation, previous-board restore, offline edits, backup and conflict resolution.');
 } finally {
