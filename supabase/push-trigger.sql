@@ -9,7 +9,7 @@ begin
   if webhook_secret is not null then
     perform net.http_post(
       url := 'https://xlbqpqgnyntqlhmindqv.supabase.co/functions/v1/ac-push',
-      headers := jsonb_build_object('Content-Type', 'application/json', 'x-ac-webhook', webhook_secret),
+      headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_XgFpKSirpbWhssNpgGX7IQ_qHkN6tCC', 'x-ac-webhook', webhook_secret),
       body := jsonb_build_object('action', 'dispatch', 'room', new.id),
       timeout_milliseconds := 10000
     );
