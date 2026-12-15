@@ -1,0 +1,3 @@
+[functions.ac-push]
+# This app uses family capability tokens, not Supabase Auth JWTs.
+verify_jwt = false

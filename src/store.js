@@ -1,6 +1,6 @@
 import { identityFromRecovery, newRecovery, seal, unseal } from './crypto.js';
 import { getSaved, saveVault } from './storage.js';
-import { DEFAULT_NAMES, exampleRecords, monday, validateRecord, validateRecords } from './calendar.js';
+import { DEFAULT_NAMES, exampleRecords, monday, validateRecord, validateRecords, migrateNames, choiceChanges, activity } from './calendar.js';
 import { synchronize, validateConfig } from './sync.js';
 
 export class BoardStore {
@@ -51,12 +51,22 @@ export class BoardStore {
   }
   setDraft(key, days) { return this.change(state => { state.drafts[key] = days; }); }
   confirm(key) {
-    return this.change(state => {
+    return this.run(async () => {
+      const state = structuredClone(this.state);
       const days = state.drafts[key] ?? state.records[key]?.days;
       if (!days) throw new Error('Compila almeno una scelta prima di confermare.');
-      this.record(key, { days, confirmedAt: new Date().toISOString() }, state);
+      const confirmedAt = new Date().toISOString();
+      const items = choiceChanges(state.records[key]?.days, days);
+      const device = this.meta.device ?? crypto.randomUUID();
+      const changes = [...(state.records[key]?.changes ?? [])];
+      if (items.length) changes.push({ id: crypto.randomUUID(), device, by: this.meta.member, order: confirmedAt, items });
+      this.record(key, { days, confirmedAt, changes: changes.slice(-20) }, state);
       delete state.drafts[key];
+      this.error = ''; await this.persist(state, { ...this.meta, device });
     });
+  }
+  markActivityRead(ids = activity(this.state.records).map(change => change.id)) {
+    return this.run(() => this.persist(this.state, { ...this.meta, seenActivity: [...new Set([...(this.meta.seenActivity ?? []), ...ids])].slice(-1000) }));
   }
   rename(profiles) { return this.change(state => this.record('profiles', profiles, state)); }
   select(member) {
@@ -82,6 +92,11 @@ export class BoardStore {
           this.conflicts = result; this.status = 'Scelte in conflitto'; this.emit(); return;
         }
         this.conflicts = null;
+        const profiles = result.records.profiles;
+        if (profiles) {
+          const renamed = migrateNames(profiles);
+          if (JSON.stringify(profiles) !== JSON.stringify(renamed)) this.record('profiles', renamed, result);
+        }
         await this.persist(result);
         this.status = `Aggiornata alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
       } finally { if (this.status === 'Aggiornamento…') this.status = 'Da sincronizzare'; this.emit(); }
@@ -122,9 +137,8 @@ export async function openStore(demo = false) {
 }
 async function updateFamilyName(store) {
   const profiles = store.state.records.profiles;
-  if (profiles?.some(profile => profile.id === 'p3' && profile.name === 'Giulia')) {
-    await store.rename(profiles.map(profile => profile.id === 'p3' ? { ...profile, name: 'Stefano' } : profile));
-  }
+  const renamed = migrateNames(profiles);
+  if (JSON.stringify(profiles) !== JSON.stringify(renamed)) await store.rename(renamed);
 }
 export async function createStore(names = DEFAULT_NAMES) {
   if (await getSaved()) throw new Error('Esiste già una bacheca su questo browser. Ricarica la pagina per riaprirla.');
@@ -165,5 +179,6 @@ export async function restorePreviousStore() {
   validateRecords(state.records); validateRecords(state.baseline);
   const store = new BoardStore(identity, state, saved.meta);
   await store.persist(state, saved.meta, true);
+  await updateFamilyName(store);
   return store;
 }

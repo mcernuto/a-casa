@@ -7,8 +7,9 @@ import { identityFromRecovery, newRecovery, seal, unseal } from '../src/crypto.j
 test('real PostgreSQL schema denies direct access, checks capability and uses atomic revisions', async () => {
   const db = new PGlite();
   try {
-    await db.exec('create role anon; create role authenticated;');
+    await db.exec('create role anon; create role authenticated; create role service_role;');
     await db.exec(await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/push.sql', import.meta.url), 'utf8'));
     const identity = await identityFromRecovery(newRecovery());
     await db.query('insert into ac_private.rooms(id, token_hash) values ($1, sha256(convert_to($2,\'UTF8\')))', [identity.room, identity.auth]);
     await db.exec('set role anon;');
@@ -26,5 +27,38 @@ test('real PostgreSQL schema denies direct access, checks capability and uses at
     await assert.rejects(db.query('insert into ac_private.rooms(id,token_hash) values ($1,$2)', [crypto.randomUUID(), new Uint8Array(32)]), /permission denied/);
     const other = await identityFromRecovery(newRecovery());
     assert.deepEqual((await db.query('select public.ac_read($1,$2) as result',[other.room,other.auth])).rows[0].result,{ error: 'access' });
+    const device = crypto.randomUUID();
+    const subscription = {endpoint:'https://fcm.googleapis.com/fcm/send/test', keys:{p256dh:'B'.repeat(87),auth:'A'.repeat(22)}};
+    const register = async(token, sub = subscription) => (await db.query('select public.ac_push_register($1,$2,$3,$4::jsonb) as result',[identity.room,token,device,JSON.stringify(sub)])).rows[0].result;
+    assert.deepEqual(await register(other.auth),{error:'access'});
+    await assert.rejects(register(identity.auth,{...subscription,endpoint:'https://localhost/secrets'}),/Invalid push subscription/);
+    assert.deepEqual(await register(identity.auth),{ok:true});
+    await assert.rejects(db.query('select * from ac_private.push_devices'), /permission denied/);
+    await assert.rejects(db.query('select public.ac_push_recipients($1)',[identity.room]), /permission denied/);
+    await assert.rejects(db.query('select public.ac_push_remove($1,$2)',[identity.room,device]), /permission denied/);
+    await db.exec('reset role; set role service_role;');
+    assert.equal((await read(identity.auth)).revision,1);
+    assert.equal((await db.query('select public.ac_push_recipients($1) as result',[identity.room])).rows[0].result.length,1);
+    await db.exec('reset role; set role anon;');
+    await register(identity.auth,null);
+    await db.exec('reset role; set role service_role;');
+    assert.deepEqual((await db.query('select public.ac_push_recipients($1) as result',[identity.room])).rows[0].result,[]);
+    await db.exec(`reset role;
+      create schema vault; create table vault.decrypted_secrets(name text, decrypted_secret text);
+      insert into vault.decrypted_secrets values ('ac_push_webhook','test-webhook-secret');
+      create schema net; create table net.requests(url text, headers jsonb, body jsonb);
+      create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language plpgsql as $$
+      begin insert into net.requests values(url,headers,body); return 1; end; $$;`);
+    const trigger = (await readFile(new URL('../supabase/push-trigger.sql',import.meta.url),'utf8')).replace('create extension if not exists pg_net with schema extensions;','');
+    await db.exec(trigger);
+    await db.exec('set role anon;');
+    assert.deepEqual(await write(identity.auth,1,await seal(identity,{private:'Do not send this'})),{ok:true,revision:2});
+    await db.exec('reset role;');
+    const queued=(await db.query('select * from net.requests')).rows;
+    assert.equal(queued.length,1);
+    assert.deepEqual(queued[0].body,{action:'dispatch',room:identity.room});
+    assert.equal(queued[0].headers['x-ac-webhook'],'test-webhook-secret');
+    await db.exec(`create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language plpgsql as $$ begin raise exception 'Network unavailable'; end; $$; set role anon;`);
+    assert.deepEqual(await write(identity.auth,2,await seal(identity,{private:'Still saved if push fails'})),{ok:true,revision:3});
   } finally { await db.close(); }
 });

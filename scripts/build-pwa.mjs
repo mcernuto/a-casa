@@ -54,5 +54,18 @@ self.addEventListener('fetch',event=>{
  // Only immutable same-origin precached assets: ignore the development server's Vary: Origin.
  else if(ASSETS.includes(event.request.url))event.respondWith(caches.match(event.request,{ignoreVary:true}).then(cached=>cached||fetch(event.request)));
 });
+self.addEventListener('push',event=>event.waitUntil(self.registration.showNotification('A casa',{
+ body:'Il calendario è stato modificato',icon:new URL('icon-192.png',self.registration.scope).href,
+ badge:new URL('icon-192.png',self.registration.scope).href,tag:'a-casa-calendar',
+ data:{url:self.registration.scope}
+}).then(()=>self.clients.matchAll({type:'window'})).then(clients=>clients.forEach(client=>client.postMessage({type:'calendar-changed'})))));
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients=>{
+  const client=clients.find(client=>client.url.startsWith(self.registration.scope));
+  if(client){client.postMessage({type:'open-notifications'});return client.focus();}
+  return self.clients.openWindow(new URL('?notifiche=1',self.registration.scope).href);
+ }));
+});
 `);
 console.log(`PWA: ${assets.length} file precached; API responses are never cached.`);

@@ -52,7 +52,7 @@ test('sync encrypts writes and retries a CAS race without losing another member'
   let revision=1, remote=baseline, writes=0;
   t.mock.method(globalThis,'fetch',async (_url,request)=>{
     const args=JSON.parse(request.body);
-    assert(!request.body.includes('Mamma'));
+    assert(!request.body.includes('Barbara'));
     if (_url.endsWith('ac_read')) return Response.json({revision,envelope:await seal(identity,remote)});
     writes++;
     if(writes===1) { remote={...remote,[submissionKey('p1',week)]:all[submissionKey('p1',week)]}; revision++; return Response.json({conflict:true}); }

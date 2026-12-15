@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { identityFromRecovery, unseal, encode, newRecovery } from '../src/crypto.js';
+import { identityFromRecovery, unseal, seal, encode, newRecovery } from '../src/crypto.js';
 
 const base = process.env.A_CASA_TEST_URL || 'http://127.0.0.1:5175/';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -24,6 +24,13 @@ try {
   await page.getByRole('button',{name:'Profilo attivo: Stefano. Cambia profilo',exact:true}).click();
   await page.getByRole('dialog',{name:'Chi compila?'}).getByRole('button',{name:'Matteo',exact:true}).click();
   assert.match(await page.locator('.meal-summary').innerText(), /3 persone/);
+  await expect(page.locator('.today-warning')).toContainText('Stefano: cena');
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('.today-warning')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('.today-warning')).toBeVisible();
   await mkdir('docs', { recursive: true });
   await page.screenshot({ path: 'docs/bacheca.png' });
   await page.getByRole('button', { name: 'La mia settimana', exact: true }).click();
@@ -80,7 +87,7 @@ try {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     const body = request.postDataJSON();
-    assert(!request.postData().includes('Mamma'), 'Names must not appear in requests');
+    assert(!request.postData().includes('Barbara'), 'Names must not appear in requests');
     assert(!request.postData().includes(recovery), 'Recovery must never be sent to the backend');
     let result;
     if (request.url().endsWith('ac_read')) result = (await db.query('select public.ac_read($1,$2) as result', [body.p_room,body.p_token])).rows[0].result;
@@ -144,8 +151,16 @@ try {
   await c.getByRole('textbox',{name:'Codice di recupero',exact:true}).fill(recovery);
   await c.getByRole('button',{name:'Apri la bacheca',exact:true}).click();
   await c.getByRole('heading',{name:'Chi sei?',exact:true}).waitFor();
-  await c.getByRole('button',{name:'Papà',exact:true}).click();
+  await c.getByRole('button',{name:'Davide',exact:true}).click();
   await c.getByRole('heading',{name:'Chi c’è a tavola?',exact:true}).waitFor();
+  const saved = await c.evaluate(()=>new Promise(resolve=>{const r=indexedDB.open('a-casa-v1',1);r.onsuccess=()=>{const q=r.result.transaction('vault').objectStore('vault').get('current');q.onsuccess=()=>resolve(q.result);};}));
+  const legacy = await unseal(identity,saved.envelope);
+  legacy.records.profiles[0].name='Mamma'; legacy.records.profiles[1].name='Papà';
+  const legacyEnvelope=await seal(identity,legacy);
+  await c.evaluate(({saved,envelope})=>new Promise(resolve=>{const r=indexedDB.open('a-casa-v1',1);r.onsuccess=()=>{const tx=r.result.transaction('vault','readwrite');tx.objectStore('vault').put({...saved,envelope},'current');tx.oncomplete=resolve;};}),{saved,envelope:legacyEnvelope});
+  await c.reload();
+  await expect(c.getByRole('button',{name:'Profilo attivo: Davide. Cambia profilo',exact:true})).toBeVisible();
+  await expect(c.getByRole('table')).toContainText('Barbara');
   await phone3.close();
 
   // Recover from accidentally creating a second family on an already-used phone.
@@ -207,12 +222,19 @@ try {
   await b.getByRole('button', { name: 'Aggiorna', exact: true }).click();
   await b.locator('.sync-status').filter({ hasText: 'Aggiornata alle' }).waitFor();
   await expect(b.locator('tbody tr').filter({hasText:'Matteo'}).getByRole('cell').nth(1)).toHaveText('Fuori');
+  await b.getByRole('button',{name:/Notifiche: \d+ modifiche da leggere/}).click();
+  await expect(b.getByRole('dialog',{name:'Notifiche'})).toContainText('Matteo ha modificato le proprie scelte');
+  await expect(b.getByRole('dialog',{name:'Notifiche'})).toContainText('Cena: A casa → Fuori');
+  assert(!/\d{2}:\d{2}|Confermata il/.test(await b.getByRole('dialog',{name:'Notifiche'}).innerText()));
+  await b.screenshot({path:'docs/notifiche.png'});
+  await b.getByRole('button',{name:'Chiudi',exact:true}).click();
+  await expect(b.getByRole('button',{name:'Notifiche',exact:true})).toBeVisible();
 
   const backupDownload = b.waitForEvent('download');
   await b.getByRole('button', { name: 'Famiglia', exact: true }).click();
   await b.getByRole('button', { name: 'Scarica backup cifrato', exact: true }).click();
   const backupText = await readFile(await (await backupDownload).path(),'utf8');
-  assert(!backupText.includes('Mamma')); assert(!backupText.includes(recovery));
+  assert(!backupText.includes('Barbara')); assert(!backupText.includes(recovery));
   const backupData = JSON.parse(backupText);
   assert.equal((await unseal(identity,backupData.envelope)).records.profiles.length,4);
   await b.getByLabel('Chi compila da qui?').selectOption('p2');

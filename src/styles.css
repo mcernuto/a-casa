@@ -19,6 +19,16 @@ h1, h2, h3, p { margin: 0; }
 .brand svg { width: 32px; height: 32px; flex: none; }
 .header-action { border: 0; background: none; color: var(--green); font-size: clamp(18px, 4.5vw, 24px); font-weight: 600; min-height: 44px; padding: 4px 0 4px 8px; display: flex; align-items: center; gap: 6px; max-width: 55%; overflow-wrap: anywhere; }
 .header-action svg { width: 19px; height: 19px; flex: none; }
+.header-actions { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.header-actions .header-action { max-width: none; font-size: clamp(16px, 4vw, 23px); }
+.activity-button { position: relative; flex: none; color: var(--green); }
+.activity-button svg { width: 24px; height: 24px; }
+.unread-dot { position: absolute; top: 8px; right: 7px; width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: #b82e24; }
+.today-warning { margin-top: 20px; padding: 12px 14px; border-radius: 9px; background: #fff0bc; color: #735000; font-size: 15px; }
+.today-warning p { margin-top: 5px; }
+.activity-list section { padding: 15px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.activity-list p { margin: 8px 0 0; }
+.push-settings { margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .active-profile { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 40px); margin: 4px 20px 0; padding: 10px 12px; min-height: 52px; border: 0; border-left: 4px solid var(--green); border-radius: 4px; background: #edf4e7; color: var(--green); text-align: left; font-size: 15px; }
 .active-profile strong { font-size: 21px; overflow-wrap: anywhere; }
 .profile-change { display: flex; align-items: center; gap: 5px; font-size: 14px; flex: none; }
